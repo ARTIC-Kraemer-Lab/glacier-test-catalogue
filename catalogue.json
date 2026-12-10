@@ -1,0 +1,116 @@
+{
+  "name": "GLACIER test catalogue",
+  "description": "Org-local workflows and pipelines used for testing and demos.",
+  "sections": [
+    {
+      "name": "Test workflows",
+      "description": "Minimal workflows used by the test pipelines.",
+      "workflows": [
+        {
+          "name": "test-emit",
+          "description": "Writes output.txt; can sleep or fail.",
+          "repo": "ARTIC-Kraemer-Lab/glacier-test-emit",
+          "version": "main",
+          "config": "configs/emit.yaml"
+        },
+        {
+          "name": "test-consume-a",
+          "description": "Consumes a file or directory.",
+          "repo": "ARTIC-Kraemer-Lab/glacier-test-consume",
+          "version": "main",
+          "config": "configs/consume.yaml"
+        },
+        {
+          "name": "test-consume-b",
+          "description": "Second consumer entry used for branching tests.",
+          "repo": "ARTIC-Kraemer-Lab/glacier-test-consume",
+          "version": "main",
+          "config": "configs/consume.yaml"
+        }
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "name": "Test: auto chain",
+      "description": "Two-stage automatic pipeline.",
+      "steps": [
+        { "id": "emit", "workflow": "test-emit" },
+        {
+          "id": "consume",
+          "workflow": "test-consume-a",
+          "inputs": { "input_path": "emit:output" }
+        }
+      ]
+    },
+    {
+      "name": "Test: checkpoint",
+      "description": "Two-stage pipeline with a checkpoint before consume.",
+      "steps": [
+        { "id": "emit", "workflow": "test-emit" },
+        {
+          "id": "consume",
+          "workflow": "test-consume-a",
+          "inputs": { "input_path": "emit:output" },
+          "checkpoint": "ask"
+        }
+      ]
+    },
+    {
+      "name": "Test: branching",
+      "description": "One producer feeding a file consumer and a directory consumer.",
+      "steps": [
+        { "id": "emit", "workflow": "test-emit" },
+        {
+          "id": "consumer-a",
+          "workflow": "test-consume-a",
+          "inputs": { "input_path": "emit:output" }
+        },
+        {
+          "id": "consumer-b",
+          "workflow": "test-consume-b",
+          "inputs": { "input_path": "emit:$outdir" }
+        }
+      ]
+    },
+    {
+      "name": "Test: failure",
+      "description": "Fails on the first stage and skips the second.",
+      "steps": [
+        {
+          "id": "fail",
+          "workflow": "test-emit",
+          "params": { "fail": true }
+        },
+        {
+          "id": "after",
+          "workflow": "test-emit",
+          "needs": ["fail"]
+        }
+      ]
+    },
+    {
+      "name": "Test: cancel",
+      "description": "Long first stage for cancellation tests.",
+      "steps": [
+        {
+          "id": "wait",
+          "workflow": "test-emit",
+          "params": { "sleep_seconds": 30 }
+        },
+        {
+          "id": "after",
+          "workflow": "test-emit",
+          "needs": ["wait"]
+        }
+      ]
+    },
+    {
+      "name": "Test: required input",
+      "description": "First stage requires input_path before the pipeline can start.",
+      "steps": [
+        { "id": "consume", "workflow": "test-consume-a" }
+      ]
+    }
+  ]
+}
